@@ -1,0 +1,5 @@
+*.COM binary
+reports/*.txt -text
+*.asm text eol=lf
+*.py text eol=lf
+*.md text eol=lf
