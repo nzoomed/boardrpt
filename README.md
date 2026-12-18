@@ -46,17 +46,20 @@ The BIOS itself and the CMOS contents are not included.
 - It also uses timer channel 2 for timing, as many DOS programs do, and reads the memory size from CMOS.
 
 ## Example
-Two reports from the same ASUS ISA-386U3 (UMC UM82C481AF/482AF), in [`reports`](reports):
+Three reports from the same ASUS ISA-386U3 (UMC UM82C481AF/482AF), in [`reports`](reports):
 
-| KB/s | [BIOS timing](reports/isa-386u3-bios-timing.txt) | [Faster timing](reports/isa-386u3-fast-timing.txt) |
-|---|---|---|
-| Memory read | 8797 | 11382 |
-| Memory write | 23410 | 25412 |
-| Memory copy | 9357 | 12647 |
-| Register 91h | F8 | FE |
-| Register 93h | 18 | 58 |
+| KB/s | [BIOS timing](reports/isa-386u3-bios-timing.txt) | [Faster timing](reports/isa-386u3-fast-timing.txt) | [Fastest, 60 ns RAM](reports/isa-386u3-setting8-60ns.txt) |
+|---|---|---|---|
+| Memory read | 8797 | 11382 | 12415 |
+| Memory write | 23410 | 25412 | 30649 |
+| Memory copy | 9357 | 12647 | 13960 |
+| Register 91h | F8 | FE | FB |
+| Register 93h | 18 | 58 | 58 |
 
-The faster timing is not offered by this board's BIOS. It was set with a separate program, not with BOARDRPT.
+The faster timings are not offered by this board's BIOS. They were set with a separate program, not with BOARDRPT. The fastest one (0 wait states, fast page mode, no coprocessor delay) passed a 50-pass memory test with 60 ns RAM, but failed with the original 70 ns RAM.
+
+## UMCBITS
+[`umcbits`](umcbits) holds a second program, for UMC UM82C480 boards only, that tries undocumented chipset bits one at a time to look for hidden cache settings. **Unlike BOARDRPT it changes chipset settings**, so read its README first.
 
 ## Building
 Needs Python 3 and the Keystone assembler:
