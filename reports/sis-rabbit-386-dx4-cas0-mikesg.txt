@@ -1,0 +1,33 @@
+BOARDRPT 1.1 - 386/486 board report (read-only)
+
+Note:        fast (DRAM CAS Wait 0). 386DX SIS RABBIT 310/320/330. 64KB L2. DX4-100 16KB L1.
+BIOS date:   07/01/91
+CPU:         486 class, GenuineIntel 00000480, about 98.8 MHz
+CPU cache:   on
+Coprocessor: yes
+Memory:      624 KB conventional + 11264 KB extended
+
+Speed by block size, KB/s
+ Block KB     Read    Write
+        4    95454    41728
+        8    95813    41820
+       16    88179    41774
+       32    39221    41797
+       64    39281    41820
+      128    24043    41866
+      256    24047    41877
+
+Memory past a cache of up to 256 KB, KB/s
+  Read                         24021
+  Write                        41911
+  Copy                         13633
+
+Cache write-back check, KB/s
+  Read, replacing unchanged    24021
+  Read, replacing changed      24051
+  Read again, from cache       39317
+  Result: NO DIFFERENCE. No working dirty bit, or a write-through cache.
+
+Chipset registers: skipped
+
+End of report
