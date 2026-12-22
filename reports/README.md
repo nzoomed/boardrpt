@@ -9,7 +9,12 @@ BOARDRPT reports collected so far. Figures are KB/s for memory past the cache.
 | ASUS ISA-386U3 | UMC UM82C481AF/482AF | 386DX-40 | 256 KB | 0 WS, 60 ns (91h=FB, 93h=58) | 12415 | 30649 | 13960 | none | isa-386u3-setting8-60ns.txt | nzoomed |
 | 386 board, BIOS 07/01/91 | SiS Rabbit 310/320/330 | Intel DX4-100 (upgrade) | 64 KB | DRAM CAS wait 1 | 20154 | 41866 | 12008 | no difference | sis-rabbit-386-dx4-cas1-mikesg.txt | MikeSG |
 | 386 board, BIOS 07/01/91 | SiS Rabbit 310/320/330 | Intel DX4-100 (upgrade) | 64 KB | DRAM CAS wait 0 | 24021 | 41911 | 13633 | no difference | sis-rabbit-386-dx4-cas0-mikesg.txt | MikeSG |
+| AUVA CAM-33-U0 / CAM-50-U0 | UMC (BIOS ID UMC480A) | 486DX-50 | 256 KB | as set (91h=FC, 93h=D8) | 21197 | 31831 | 12202 | WORKS | auva-cam-umc480-486dx50-piotruu.txt | PiotrUU |
+| Chicony CH-486-33A or similar | OPTi (BIOS ID OPWB) | 486DX-33 | 256 KB | as set | 12776 | 31851 | 7842 | WORKS | chicony-ch-486-33a-opti-486dx33-piotruu.txt | PiotrUU |
+| Unicorn ENDAT-486PL | SiS 496 | Intel DX4-120 | 128 KB | as set, 40 MHz bus, EDO | 40511 | 37813 | 15581 | no difference | unicorn-endat-486pl-sis496-dx4-120-red-ray.txt | red-ray |
 
 MikeSG's reports were posted on VOGONS (https://www.vogons.org/viewtopic.php?t=113462) under CC BY 4.0.
 They were retyped from the post; the values are unchanged.
 Notes: CAS wait 0 gives +19% reads and +14% copies past the cache on the SiS board. The block table shows the DX4's 16 KB L1 (~95 MB/s) and the 64 KB L2 (~39 MB/s).
+PiotrUU's two reports were attached to the same thread and marked public domain. Their text was copied from the attachments.
+red-ray's report is from the same thread.

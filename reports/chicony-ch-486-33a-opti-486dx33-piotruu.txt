@@ -1,0 +1,53 @@
+BOARDRPT 1.1 - 386/486 board report (read-only)
+
+BIOS date:   02/02/91
+BIOS ID:     40-0201-ZZ1411-00101111-020291-OPWB
+CPU:         486 class, about 32.9 MHz
+CPU cache:   on
+Coprocessor: yes
+Memory:      640 KB conventional + 15360 KB extended
+
+Speed by block size, KB/s
+ Block KB     Read    Write
+        4    31831    31686
+        8    31594    31858
+       16    28272    31964
+       32    28324    32004
+       64    28356    32031
+      128    28356    32018
+      256    28295    32018
+      512    12773    31851
+
+Memory past a cache of up to 256 KB, KB/s
+  Read                         12776
+  Write                        31851
+  Copy                          7842
+
+Cache write-back check, KB/s
+  Read, replacing unchanged    12778
+  Read, replacing changed       8151
+  Read again, from cache       28348
+  Result: WORKS. Unchanged lines are not written back.
+
+Registers, index port 22h, data port 24h (rows of FF left out)
+00: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+10: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+20: 58 59 65 00 CF 40 B3 64 9C 00 9C 00 00 00 00 00
+30: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+40: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+50: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+60: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+70: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+90: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+A0: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+B0: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+C0: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+D0: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+E0: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+F0: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+
+Registers, index port 22h, data port 23h (rows of FF left out)
+00: FF C0 FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+
+End of report

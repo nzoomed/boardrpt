@@ -1,0 +1,39 @@
+BOARDRPT 1.1 - 386/486 board report (read-only)
+
+BIOS date:   07/07/91
+BIOS ID:     40-0100-D81105-00101111-070791-UMC480A
+CPU:         486 class, about 49.9 MHz
+CPU cache:   on
+Coprocessor: yes
+Memory:      640 KB conventional + 15360 KB extended
+
+Speed by block size, KB/s
+ Block KB     Read    Write
+        4    48270    48178
+        8    46762    48454
+       16    33774    48577
+       32    33864    48670
+       64    33894    48701
+      128    33894    48685
+      256    33822    48623
+      512    21200    31809
+
+Memory past a cache of up to 256 KB, KB/s
+  Read                         21197
+  Write                        31831
+  Copy                         12202
+
+Cache write-back check, KB/s
+  Read, replacing unchanged    21200
+  Read, replacing changed      13746
+  Read again, from cache       33879
+  Result: WORKS. Unchanged lines are not written back.
+
+Registers, index port 22h, data port 24h (rows of FF left out)
+80: 02 29 1A FF FF FF FF FF FF FF FF FF FF FF FF FF
+90: 03 FC 31 D8 C0 00 00 30 00 00 03 03 00 03 FF 41
+
+Registers, index port 22h, data port 23h (rows of FF left out)
+00: FF C0 00 20 FF FF FF 20 FF FF FF FF FF FF FF FF
+
+End of report
