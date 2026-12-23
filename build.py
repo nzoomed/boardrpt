@@ -4,7 +4,7 @@ from keystone import *
 here=os.path.dirname(os.path.abspath(__file__))
 ks=Ks(KS_ARCH_X86,KS_MODE_16)
 JCC=dict(jo=0,jno=1,jb=2,jc=2,jae=3,jnc=3,je=4,jz=4,jne=5,jnz=5,jbe=6,ja=7,js=8,jns=9,jl=12,jge=13,jle=14,jg=15)
-DATA=0xB00
+DATA=0xF00
 def build(src):
     text,_,data=src.partition('=====DATA')
     sym={};blob=bytearray()

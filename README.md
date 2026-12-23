@@ -4,11 +4,11 @@ A small DOS program that writes a text report about a 386 or 486 motherboard: CP
 
 The aim is to collect reports from many early boards, to learn which chipset registers control memory and cache timing. Many BIOSes never offer the fastest timing a board can handle.
 
-**Status: new.** Version 1.1 has been run on one real PC, an ASUS ISA-386U3 with an AMD 386DX-40. It has not been run on a real 486 yet. It was written with Claude, an AI assistant.
+**Status: new.** Version 1.2 has been run on one real PC, an ASUS ISA-386U3 with an AMD 386DX-40, but not on a real 486 yet. Version 1.1 has also run on several 486 class systems. It was written with Claude, an AI assistant.
 
 ## Running it
 1. Download `BOARDRPT.COM` and copy it to a DOS floppy that is not write-protected.
-2. Boot plain DOS, without EMM386, QEMM or Windows. It needs a 386 or better and about 400 KB of free conventional memory.
+2. Boot plain DOS, without EMM386, QEMM or Windows. It needs a 386 or better and about 470 KB of free conventional memory. For the largest blocks it also needs about 4 MB of free extended memory, so leave SMARTDRV and RAM disks out.
 3. Run it. Anything after the name goes into the report as a note:
 
        BOARDRPT slow timings, 70 ns
@@ -28,7 +28,7 @@ Paste the text of the report, and add what software cannot see:
 | Section | Meaning |
 |---|---|
 | BIOS date, ID and text | Often identifies the board |
-| CPU | Class, estimated clock, coprocessor |
+| CPU | Class, estimated clock, coprocessor or built-in FPU |
 | Speed by block size | Where the speed drops shows the cache size |
 | Memory past the cache | Main memory read, write and copy speed |
 | Cache write-back check | Whether unchanged cache lines are written back to memory, which slows down reads |
@@ -40,23 +40,35 @@ The BIOS itself and the CMOS contents are not included.
 - To read a register, the program must first send its number to port 22h. That is normally harmless, but an unfamiliar chipset could react differently and hang. Press N if unsure.
 - Some chipsets use other ports or need unlocking, so the register list may be empty or incomplete.
 - `NO DIFFERENCE` in the cache check means no working dirty bit, or a write-through cache. The test cannot tell which.
-- `CANNOT TELL` means the cache is off, missing, or larger than 256 KB.
+- `CANNOT TELL` means the cache is off, missing, or too large for the test.
 - The clock is an estimate. It is left out for Cyrix-type CPUs and for anything newer than a 486.
+- Blocks over 512 KB use extended memory. With HIMEM loaded, the program borrows up to 4 MB and gives it back. Without HIMEM, it uses memory the BIOS reports as free and switches the A20 line on through the keyboard controller, then off again. It stops at 512 KB if it finds an old VDISK-type RAM disk.
+- In the block table, the last part of a large block can still be in the cache when it is written, so the write figure falls towards the real memory speed as the block grows.
 - Compare speeds with other BOARDRPT reports, not with Speedsys or other tools.
 - It also uses timer channel 2 for timing, as many DOS programs do, and reads the memory size from CMOS.
 
 ## Example
-Three reports from the same ASUS ISA-386U3 (UMC UM82C481AF/482AF), in [`reports`](reports):
+Two 1.2 reports from the same ASUS ISA-386U3 (UMC UM82C481AF/482AF) with 60 ns RAM, in [`reports`](reports):
 
-| KB/s | [BIOS timing](reports/isa-386u3-bios-timing.txt) | [Faster timing](reports/isa-386u3-fast-timing.txt) | [Fastest, 60 ns RAM](reports/isa-386u3-setting8-60ns.txt) |
+| KB/s | [BIOS timing](reports/isa-386u3-v1.2-bios-timing-60ns.txt) | [Fastest](reports/isa-386u3-v1.2-setting8-60ns.txt) | Gain |
 |---|---|---|---|
-| Memory read | 8797 | 11382 | 12415 |
-| Memory write | 23410 | 25412 | 30649 |
-| Memory copy | 9357 | 12647 | 13960 |
-| Register 91h | F8 | FE | FB |
-| Register 93h | 18 | 58 | 58 |
+| Memory read | 8750 | 12354 | +41% |
+| Memory write | 18602 | 29876 | +61% |
+| Memory copy | 6983 | 11121 | +59% |
+| Register 91h | F8 | FB | |
+| Register 93h | 18 | 58 | |
 
-The faster timings are not offered by this board's BIOS. They were set with a separate program, not with BOARDRPT. The fastest one (0 wait states, fast page mode, no coprocessor delay) passed a 50-pass memory test with 60 ns RAM, but failed with the original 70 ns RAM.
+The faster timing is not offered by this board's BIOS. It was set with a separate program, not with BOARDRPT. It uses 0 wait states, no fast page mode and no coprocessor delay. It passed a 50-pass memory test with 60 ns RAM; 0 wait states failed with the original 70 ns RAM.
+
+Reports from other boards are listed in [`reports/README.md`](reports/README.md).
+
+## Changes
+**1.2**
+- Block sizes up to 4096 KB, and caches up to 2 MB can be judged (was 512 KB and 256 KB).
+- **Write and copy past the cache are fixed.** In 1.0 and 1.1, part of those tests could still hit the cache on chipsets that do not load a line on a write miss, so the figures could read too high. Do not compare them with 1.2. Read figures and the write-back check are not affected.
+- A 486DX shows "FPU: built in". Register rows of all `00` are left out as well as all `FF`.
+
+**1.1** corrected the clock reading.
 
 ## UMCBITS
 [`umcbits`](umcbits) holds a second program, for UMC UM82C480 boards only, that tries undocumented chipset bits one at a time to look for hidden cache settings. **Unlike BOARDRPT it changes chipset settings**, so read its README first.
@@ -67,9 +79,9 @@ Needs Python 3 and the Keystone assembler:
     pip install keystone-engine
     python build.py
 
-SHA-256 of `BOARDRPT.COM` 1.1:
+SHA-256 of `BOARDRPT.COM` 1.2:
 
-    063c955f84784c65f966961869b23495fbb1a8a48776f53bfe57d2d0dfc5b976
+    43937c7d4e89a0359d04b1c1460bdb89087809c580789ba8a4b0946e1721fb7a
 
 ## Credits
 The cache write-back check was inspired by the "Always Dirty" cache thread on VOGONS: https://www.vogons.org/viewtopic.php?t=96424

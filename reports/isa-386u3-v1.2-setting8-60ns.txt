@@ -1,0 +1,44 @@
+BOARDRPT 1.2 - 386/486 board report (read-only)
+
+Note:        1.2 final, setting 8
+BIOS date:   05/05/91
+BIOS ID:     30-0104-001292-00101111-050591-ISA386U3
+CPU:         386 class, about 40.0 MHz
+Coprocessor: yes
+Memory:      639 KB conventional + 15360 KB extended
+
+Speed by block size, KB/s
+ Block KB     Read    Write
+        4    25685    30618
+        8    25842    30928
+       16    25929    31067
+       32    25974    31143
+       64    25991    31168
+      128    25947    31175
+      256    25934    31146
+      512    12414    30638
+     1024    12393    30293
+     2048    12392    30168
+     4096    12392    30106
+
+Memory past a cache of up to 2048 KB, KB/s
+  Read                         12354
+  Write                        29876
+  Copy                         11121
+
+Cache write-back check, KB/s
+  Read, replacing unchanged    12357
+  Read, replacing changed      12384
+  Read again, from cache       25505
+  Result: NO DIFFERENCE. No working dirty bit, or a write-through cache.
+
+Registers, index port 22h, data port 24h
+80: 02 29 54 FF FF FF FF FF FF FF FF FF FF FF FF FF
+90: 03 FB 31 58 C0 00 00 30 00 00 03 06 03 C3 C3 41
+Rows left out: 0 all 00, 14 all FF
+
+Registers, index port 22h, data port 23h
+00: FF C0 FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+Rows left out: 0 all 00, 15 all FF
+
+End of report

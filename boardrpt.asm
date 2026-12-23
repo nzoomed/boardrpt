@@ -34,13 +34,20 @@
         jnz inwin
         mov ax, cs
         add ax, 0x1000
-        mov word ptr [{bufseg}], ax
+        movzx eax, ax
+        mov dword ptr [{bufseg}], eax
+        mov dword ptr [{pbase}], eax
+        mov ecx, eax
+        sub ecx, 0x1000
+        shl ecx, 4
+        add ecx, {gdt}
+        mov dword ptr [{gdtb}], ecx
         mov bx, word ptr [2]
         sub bx, ax
         jb nomem
         shr bx, 10
         mov word ptr [{nchunk}], bx
-        cmp bx, 21
+        cmp bx, 25
         jb nomem
         mov si, {S_TITLE}
         call puts
@@ -50,9 +57,11 @@
         call memsize
         mov si, {S_WAIT}
         call scronly
+        call xopen
         call ladder
         call memtests
         call dirtychk
+        call xclose
         call regs
         call save
         mov ax, 0x4C00
@@ -335,7 +344,15 @@ cpend:
 cpic:
         call puts
 cpfpu:
+; a 486 class CPU has its FPU inside. Cyrix-type parts may be a 486DLC, which uses a 387
         mov si, {S_FPU}
+        cmp byte ptr [{class}], 3
+        je cpfl
+        cmp byte ptr [{cyrix}], 1
+        je cpfl
+        mov byte ptr [{fpin}], 1
+        mov si, {S_FPU4}
+cpfl:
         call puts
         mov si, {S_NONE}
         smsw ax
@@ -350,6 +367,9 @@ fpwait:
         cmp byte ptr [{fpw}], 0
         jne cpfp
         mov si, {S_YES}
+        cmp byte ptr [{fpin}], 0
+        je cpfp
+        mov si, {S_BUILTIN}
 cpfp:
         jmp puts
 divrun:
@@ -464,7 +484,14 @@ ldlp:
         mov ax, word ptr [{lsize}]
         shr ax, 4
         cmp ax, word ptr [{nchunk}]
+        mov eax, dword ptr [{bufseg}]
+        jbe ldgo
+        mov ax, word ptr [{lsize}]
+        cmp ax, word ptr [{xkb}]
         ja ldret
+        mov eax, dword ptr [{xpara}]
+ldgo:
+        mov dword ptr [{lbase}], eax
         movzx eax, word ptr [{lsize}]
         call putdecw
         mov byte ptr [{op}], 0
@@ -473,9 +500,15 @@ ldlp:
         call ldone
         call nl
         shl word ptr [{lsize}], 1
-        cmp word ptr [{lsize}], 512
+        cmp word ptr [{lsize}], 4096
         jbe ldlp
+        ret
 ldret:
+        cmp word ptr [{lsize}], 1024
+        ja ldret2
+        mov si, {S_NOEXT}
+        jmp puts
+ldret2:
         ret
 ; time the current operation on a block of lsize KB that has just been read
 ldone:
@@ -487,7 +520,7 @@ ldone:
         shl dx, 8
         push word ptr [{op}]
         mov byte ptr [{op}], 0
-        mov ax, word ptr [{bufseg}]
+        mov eax, dword ptr [{lbase}]
         call opblk
         pop word ptr [{op}]
         push dx
@@ -499,7 +532,7 @@ ldone:
         cli
         call tstart
 ldrep:
-        mov ax, word ptr [{bufseg}]
+        mov eax, dword ptr [{lbase}]
         call opblk
         dec bp
         jnz ldrep
@@ -513,33 +546,35 @@ ldbig:
         push bp
         push word ptr [{op}]
         mov byte ptr [{op}], 0
-        mov ax, word ptr [{bufseg}]
+        mov eax, dword ptr [{lbase}]
 ldprime:
-        push ax
+        push eax
         call opblk
-        pop ax
-        add ax, 0x1000
+        pop eax
+        add eax, 0x1000
         dec bp
         jnz ldprime
         pop word ptr [{op}]
         pop bp
-        mov di, word ptr [{bufseg}]
+        mov edi, dword ptr [{lbase}]
 ldseg:
-        push di
+        push edi
         cli
         call tstart
-        mov ax, di
+        mov eax, edi
         call opblk
         call addtime
-        pop di
-        add di, 0x1000
+        pop edi
+        add edi, 0x1000
         dec bp
         jnz ldseg
         movzx eax, word ptr [{lsize}]
 ldshow:
         jmp putspeed
-; AX = segment, DX = dwords, op = 0 read, 1 write
+; EAX = address / 16, DX = dwords, op = 0 read, 1 write. From 1 MB up it uses 32-bit addresses
 opblk:
+        cmp eax, 0x10000
+        jae opflat
         mov cx, dx
         cmp byte ptr [{op}], 0
         jne opwr
@@ -559,6 +594,56 @@ opwr:
         pop di
         pop es
         ret
+opflat:
+        push ds
+        push es
+        pushad
+        shl eax, 4
+        mov esi, eax
+        mov edi, eax
+        movzx ecx, dx
+        mov bl, byte ptr [{op}]
+        call flat
+        cmp bl, 0
+        jne ofwr
+        .byte 0xF3, 0x67, 0x66, 0xAD
+        jmp ofend
+ofwr:
+        xor eax, eax
+        .byte 0xF3, 0x67, 0x66, 0xAB
+ofend:
+        popad
+        pop es
+        pop ds
+        ret
+; DS and ES = segment 0 with a 4 GB limit ("unreal" mode), so 32-bit addresses work. Changes AX
+flat:
+        mov ax, 8
+setlim:
+        pushf
+        cli
+        push ebx
+        push cx
+        mov cx, ax
+        .byte 0x66
+        lgdt [{gdtr}]
+        mov eax, cr0
+        mov ebx, eax
+        or al, 1
+        mov cr0, eax
+        .byte 0xEB, 0x00
+        mov ds, cx
+        mov es, cx
+        mov cr0, ebx
+        .byte 0xEB, 0x00
+        xor ax, ax
+        mov ds, ax
+        mov es, ax
+        pop cx
+        pop ebx
+        popf
+        ret
+
 ; stop the timer, allow interrupts, add to sum
 addtime:
         call tstop
@@ -585,8 +670,29 @@ psslow:
         jmp puts
 
 ; ---------------------------------------------------------------- memory past the cache
-; Blocks A and B are 64K each, 256K apart, so they evict each other from a cache of up to 256K.
+; Blocks A and B are 64K each. They are 256K apart in conventional memory, or 512K to 2048K apart
+; in extended memory, so they evict each other from a cache of up to that size.
 memtests:
+        mov word ptr [{pdist}], 256
+        mov ax, 2048
+mtd:
+        mov cx, ax
+        add cx, 136
+        cmp cx, word ptr [{xkb}]
+        jbe mtx
+        shr ax, 1
+        cmp ax, 512
+        jae mtd
+        jmp mtgo
+mtx:
+        mov word ptr [{pdist}], ax
+        mov eax, dword ptr [{xpara}]
+        mov dword ptr [{pbase}], eax
+mtgo:
+        mov si, {S_MHEAD}
+        call puts
+        movzx eax, word ptr [{pdist}]
+        call putdec
         mov si, {S_MREAD}
         call puts
         mov byte ptr [{op}], 0
@@ -599,13 +705,13 @@ memtests:
         call puts
         mov byte ptr [{slow}], 0
         mov dword ptr [{sum}], 0
-; push the source and target out of the cache first
+; push the source, then the target, out of the cache
         mov byte ptr [{op}], 0
         mov dx, 0x4000
-        mov ax, word ptr [{bufseg}]
-        add ax, 0x1000
-        call opblk
         call opb
+        mov eax, dword ptr [{pbase}]
+        add eax, 0x1200
+        call opblk
         cli
         call tstart
         call copyab
@@ -613,16 +719,25 @@ memtests:
         mov eax, 64
         call putspeed
         jmp nl
+; Time op on A, then on B. Each is first pushed out of the cache by reading the other: many chipsets
+; do not load a line on a write miss, so writing the other one would leave this one in the cache.
 pairrun:
         mov byte ptr [{slow}], 0
         mov dword ptr [{sum}], 0
         mov dx, 0x4000
+        push word ptr [{op}]
+        mov byte ptr [{op}], 0
         call opa
         call opb
+        pop word ptr [{op}]
         cli
         call tstart
         call opa
         call addtime
+        push word ptr [{op}]
+        mov byte ptr [{op}], 0
+        call opa
+        pop word ptr [{op}]
         cli
         call tstart
         call opb
@@ -631,26 +746,247 @@ pairrun:
         call putspeed
         jmp nl
 opa:
-        mov ax, word ptr [{bufseg}]
+        mov eax, dword ptr [{pbase}]
         jmp opblk
 opb:
-        mov ax, word ptr [{bufseg}]
-        add ax, 0x4000
+        call bpara
         jmp opblk
-; 64K copied to 8K past block B: every line is a cache miss, but source and target never share one
+; EAX = address of block B / 16
+bpara:
+        movzx eax, word ptr [{pdist}]
+        shl eax, 6
+        add eax, dword ptr [{pbase}]
+        ret
+; 64K copied to 72K past block B: every line is a cache miss, but source and target never share one
+; (in a 64K cache the target is 8K further on than the source)
 copyab:
         push ds
         push es
-        mov ax, word ptr [{bufseg}]
-        mov ds, ax
-        add ax, 0x4200
+        call bpara
+        add eax, 0x1200
+        cmp eax, 0x10000
+        jae cpflat
         mov es, ax
+        mov ax, word ptr [{pbase}]
+        mov ds, ax
         xor si, si
         xor di, di
         mov cx, 0x4000
         .byte 0xF3, 0x66, 0xA5
+        jmp cpdone
+cpflat:
+        shl eax, 4
+        mov edi, eax
+        mov esi, dword ptr [{pbase}]
+        shl esi, 4
+        mov ecx, 0x4000
+        call flat
+        .byte 0xF3, 0x67, 0x66, 0xA5
+cpdone:
         pop es
         pop ds
+        ret
+
+; ---------------------------------------------------------------- extended memory for the large blocks
+; With HIMEM: borrow a block. Without: use what the BIOS says is free, above the first 64K.
+; Sets xkb (0 = none) and xpara (address / 16).
+xopen:
+        mov ax, 0x4300
+        int 0x2F
+        cmp al, 0x80
+        jne xobios
+        push es
+        mov ax, 0x4310
+        int 0x2F
+        mov word ptr [{xms}], bx
+        mov word ptr [{xms}+2], es
+        pop es
+        mov ah, 8
+        mov bl, 0
+        call xcall
+        call xcap
+        jb xoret
+        mov word ptr [{xwant}], ax
+        mov dx, ax
+        mov ah, 9
+        call xcall
+        cmp ax, 1
+        jne xoret
+        mov word ptr [{xhand}], dx
+        mov byte ptr [{xstate}], 1
+        mov ah, 0x0C
+        call xcall
+        cmp ax, 1
+        jne xoret
+        mov byte ptr [{xstate}], 2
+        mov word ptr [{xpara}], bx
+        mov word ptr [{xpara}+2], dx
+        mov ah, 5
+        call xcall
+        cmp ax, 1
+        jne xoret
+        mov byte ptr [{xstate}], 3
+        call a20tst
+        jz xoret
+        mov eax, dword ptr [{xpara}]
+        test al, 15
+        jnz xoret
+        shr eax, 4
+        mov dword ptr [{xpara}], eax
+        mov ax, word ptr [{xwant}]
+        mov word ptr [{xkb}], ax
+xoret:
+        ret
+xobios:
+        mov ah, 0x88
+        int 0x15
+        jc xoret
+        cmp ax, 64
+        jbe xoret
+        sub ax, 64
+        call xcap
+        jb xoret
+        mov word ptr [{xwant}], ax
+; an old RAM disk (VDISK type) marks the INT 19h handler and the start of extended memory
+        push es
+        xor ax, ax
+        mov es, ax
+        mov ax, word ptr es:[0x66]
+        mov es, ax
+        mov eax, dword ptr es:[0x12]
+        pop es
+        cmp eax, 0x53494456
+        je xoret
+        call a20tst
+        jnz xoa20
+        mov byte ptr [{a20our}], 1
+        mov al, 0xDF
+        call a20kbc
+        mov cx, 2000
+xow:
+        push cx
+        call a20tst
+        pop cx
+        jnz xoa20
+        out 0x80, al
+        loop xow
+        ret
+xoa20:
+        push es
+        mov ax, 0xFFFF
+        mov es, ax
+        mov eax, dword ptr es:[0x13]
+        pop es
+        cmp eax, 0x53494456
+        je xoret
+        mov dword ptr [{xpara}], 0x11000
+        mov ax, word ptr [{xwant}]
+        mov word ptr [{xkb}], ax
+        ret
+; AX = KB, limited to 4096. CF if under 512
+xcap:
+        cmp ax, 4096
+        jbe xcp1
+        mov ax, 4096
+xcp1:
+        cmp ax, 512
+        ret
+; give everything back
+xclose:
+        cmp word ptr [{xkb}], 0
+        je xc0
+        push ds
+        push es
+        mov ax, 16
+        call setlim
+        pop es
+        pop ds
+xc0:
+        cmp byte ptr [{a20our}], 0
+        je xc1
+        mov al, 0xDD
+        call a20kbc
+xc1:
+        cmp byte ptr [{xstate}], 3
+        jb xc2
+        mov ah, 6
+        call xcall
+xc2:
+        cmp byte ptr [{xstate}], 2
+        jb xc3
+        mov dx, word ptr [{xhand}]
+        mov ah, 0x0D
+        call xcall
+xc3:
+        cmp byte ptr [{xstate}], 1
+        jb xc4
+        mov dx, word ptr [{xhand}]
+        mov ah, 0x0A
+        call xcall
+xc4:
+        ret
+xcall:
+        .byte 0xFF, 0x1E
+        .short {xms}
+        ret
+; ZF if A20 is off (memory at 1 MB is the same as at 0). Puts the tested word back
+a20tst:
+        pushf
+        cli
+        push ds
+        push es
+        push bx
+        xor ax, ax
+        mov ds, ax
+        dec ax
+        mov es, ax
+        mov bx, word ptr es:[0x510]
+        mov ax, word ptr [0x500]
+        not ax
+        mov word ptr es:[0x510], ax
+        out 0x80, al
+        cmp ax, word ptr [0x500]
+        mov word ptr es:[0x510], bx
+        mov al, 0
+        jne a2on
+        inc al
+a2on:
+        pop bx
+        pop es
+        pop ds
+        popf
+        cmp al, 1
+        ret
+; AL = keyboard controller output port value (DF = A20 on, DD = off)
+a20kbc:
+        pushf
+        cli
+        push ax
+        call kbwait
+        mov al, 0xD1
+        out 0x64, al
+        call kbwait
+        pop ax
+        out 0x60, al
+        call kbwait
+        mov al, 0xFF
+        out 0x64, al
+        call kbwait
+        popf
+        ret
+kbwait:
+        push cx
+        xor cx, cx
+kbw1:
+        out 0x80, al
+        push ax
+        in al, 0x64
+        test al, 2
+        pop ax
+        jz kbw2
+        loop kbw1
+kbw2:
+        pop cx
         ret
 
 ; ---------------------------------------------------------------- cache write-back check
@@ -757,14 +1093,16 @@ regs:
         call regset
         mov byte ptr [{quiet}], 0
         ret
-; DX = data port, SI = heading. 256 registers; rows that read all FF are left out
+; DX = data port, SI = heading. 256 registers; rows that read all 00 or all FF are only counted
 regset:
         call puts
+        mov word ptr [{n00}], 0
         xor bx, bx
 rsrow:
         mov di, {row}
         mov cx, 16
         mov ah, 0xFF
+        mov bh, 0
 rsrd:
         pushf
         cli
@@ -776,11 +1114,20 @@ rsrd:
         popf
         mov byte ptr [di], al
         and ah, al
+        or bh, al
         inc di
         inc bl
         loop rsrd
         cmp ah, 0xFF
-        je rsnx
+        jne rsn0
+        inc byte ptr [{nFF}]
+        jmp rsnx
+rsn0:
+        cmp bh, 0
+        jne rsprt
+        inc byte ptr [{n00}]
+        jmp rsnx
+rsprt:
         mov al, bl
         sub al, 16
         call puthex8
@@ -799,7 +1146,16 @@ rspr:
 rsnx:
         or bl, bl
         jnz rsrow
-        ret
+        mov si, {S_LEFT}
+        call puts
+        movzx eax, byte ptr [{n00}]
+        call putdec
+        mov si, {S_LEFT0}
+        call puts
+        movzx eax, byte ptr [{nFF}]
+        call putdec
+        mov si, {S_LEFTF}
+        jmp puts
 
 ; ---------------------------------------------------------------- save. Never replaces a file
 save:
@@ -987,7 +1343,7 @@ pd2:
         popad
         ret
 =====DATA
-S_TITLE str "BOARDRPT 1.1 - 386/486 board report (read-only)\r\n\r\n"
+S_TITLE str "BOARDRPT 1.2 - 386/486 board report (read-only)\r\n\r\n"
 S_NOTE str "Note:        "
 S_BDATE str "BIOS date:   "
 S_BID str "BIOS ID:     "
@@ -1007,6 +1363,8 @@ S_ICACHE str "CPU cache:   "
 S_ON str "on\r\n"
 S_OFF str "off\r\n"
 S_FPU str "Coprocessor: "
+S_FPU4 str "FPU:         "
+S_BUILTIN str "built in\r\n"
 S_YES str "yes\r\n"
 S_NONE str "none found\r\n"
 S_CONV str "Memory:      "
@@ -1015,7 +1373,9 @@ S_KBNL str " KB extended\r\n"
 S_WAIT str "\r\nMeasuring...\r\n"
 S_LADDER str "\r\nSpeed by block size, KB/s\r\n Block KB     Read    Write\r\n"
 S_SLOW str " too slow"
-S_MREAD str "\r\nMemory past a cache of up to 256 KB, KB/s\r\n  Read                     "
+S_NOEXT str " Larger blocks not tested: not enough usable extended memory.\r\n"
+S_MHEAD str "\r\nMemory past a cache of up to "
+S_MREAD str " KB, KB/s\r\n  Read                     "
 S_MWRITE str "  Write                    "
 S_MCOPY str "  Copy                     "
 S_DCLEAN str "\r\nCache write-back check, KB/s\r\n  Read, replacing unchanged"
@@ -1024,12 +1384,15 @@ S_DHIT str "  Read again, from cache   "
 S_DWORKS str "  Result: WORKS. Unchanged lines are not written back.\r\n"
 S_DSAME str "  Result: NO DIFFERENCE. No working dirty bit, or a write-through cache.\r\n"
 S_DUNSURE str "  Result: UNCLEAR, small difference.\r\n"
-S_DUNKN str "  Result: CANNOT TELL. Cache off, missing, or larger than 256 KB.\r\n"
+S_DUNKN str "  Result: CANNOT TELL. Cache off, missing, or too large for this test.\r\n"
 S_ASK str "\r\nAlso list the chipset registers? No settings are changed, but the chipset must\r\nbe asked for each one. Normally harmless; a rare board might hang. (Y/N) "
 S_OKNL str "Y\r\n"
 S_NOREG str "\r\nChipset registers: skipped\r\n"
-S_R24 str "\r\nRegisters, index port 22h, data port 24h (rows of FF left out)\r\n"
-S_R23 str "\r\nRegisters, index port 22h, data port 23h (rows of FF left out)\r\n"
+S_R24 str "\r\nRegisters, index port 22h, data port 24h\r\n"
+S_R23 str "\r\nRegisters, index port 22h, data port 23h\r\n"
+S_LEFT str "Rows left out: "
+S_LEFT0 str " all 00, "
+S_LEFTF str " all FF\r\n"
 S_END str "\r\nEnd of report\r\n"
 S_SAVED str "\r\nSaved as "
 S_POST str ". Paste its text into the thread, with your board model, chip\r\nmarkings, memory speed and BIOS timing settings.\r\n"
@@ -1039,10 +1402,9 @@ S_NL str "\r\n"
 S_NO386 str "Needs a 386 or better.\r\n"
 S_V86 str "The CPU is in protected/V86 mode. Boot without EMM386, QEMM or Windows.\r\n"
 S_WIN str "Windows is running. Boot to plain DOS.\r\n"
-S_NOMEM str "Not enough free conventional memory (needs about 400 KB).\r\n"
+S_NOMEM str "Not enough free conventional memory (needs about 470 KB).\r\n"
 fname str "BOARD1.TXT"
 rptr dw 0
-bufseg dw 0
 nchunk dw 0
 lsize dw 0
 op dw 0
@@ -1059,3 +1421,20 @@ dhit zero 4
 sig zero 4
 vend zero 13
 row zero 16
+bufseg zero 4
+pbase zero 4
+lbase zero 4
+xpara zero 4
+xms zero 4
+pdist dw 0
+xkb dw 0
+xwant dw 0
+xhand dw 0
+xstate db 0
+a20our db 0
+fpin db 0
+n00 db 0
+nFF db 0
+gdtr dw 23
+gdtb zero 4
+gdt db 0,0,0,0,0,0,0,0,0xFF,0xFF,0,0,0,0x92,0xCF,0,0xFF,0xFF,0,0,0,0x92,0,0
