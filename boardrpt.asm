@@ -251,11 +251,6 @@ cpc:
         jne cpid
         mov byte ptr [{cyrix}], 1
 cpid:
-        mov al, byte ptr [{class}]
-        add al, 0x30
-        call putc
-        mov si, {S_CLASS}
-        call puts
 ; CPUID, if the ID flag can be changed
         pushfd
         pop eax
@@ -269,29 +264,50 @@ cpid:
         popfd
         xor eax, ecx
         test eax, 0x200000
-        jz cpnoid
+        jz cpname
         mov byte ptr [{cyrix}], 0     ; the vendor name below is more reliable
+        mov byte ptr [{idok}], 1
         xor eax, eax
         .byte 0x0F, 0xA2
         mov dword ptr [{vend}], ebx
         mov dword ptr [{vend}+4], edx
         mov dword ptr [{vend}+8], ecx
+        mov eax, 1
+        .byte 0x0F, 0xA2
+        mov dword ptr [{sig}], eax
+        mov dword ptr [{feat}], edx
+        and ah, 15
+        mov byte ptr [{fam}], ah
+cpname:
+; "386 class" to "586 class", then "686 class or newer"
+        mov al, byte ptr [{class}]
+        cmp byte ptr [{fam}], 5
+        jb cpdig
+        mov al, 5
+        je cpdig
+        mov al, 6
+cpdig:
+        add al, 0x30
+        call putc
+        mov si, {S_CLASS}
+        call puts
+        cmp byte ptr [{fam}], 6
+        jb cpold
+        mov si, {S_NEWER}
+        call puts
+cpold:
+        cmp byte ptr [{idok}], 0
+        je cpnoid
         mov si, {S_VEND}
         call puts
         mov si, {vend}
         call puts
-        mov eax, 1
-        .byte 0x0F, 0xA2
-        mov dword ptr [{sig}], eax
         mov si, {S_SIG}
         call puts
         mov eax, dword ptr [{sig}]
         call puthex32
-
-        mov eax, dword ptr [{sig}]
-        and ah, 15
-        cmp ah, 4
-        ja cpend
+        cmp byte ptr [{fam}], 4
+        ja cptsc
 cpnoid:
         cmp byte ptr [{cyrix}], 1
         jne cpnc
@@ -317,8 +333,11 @@ cpnc:
 cpmhz:
         xor edx, edx
         div ecx
+cpshow:
+        push eax
         mov si, {S_ABOUT}
         call puts
+        pop eax
         xor edx, edx
         mov ecx, 10
         div ecx
@@ -330,6 +349,39 @@ cpmhz:
         call putc
         mov si, {S_MHZ}
         call puts
+        jmp cpend
+; Pentium and later: count clock cycles with the time stamp counter during about 1 to 30 ms of divisions
+cptsc:
+        test byte ptr [{feat}], 0x10
+        jz cpend
+        call divrun
+        cli
+        call tstart
+        .byte 0x0F, 0x31
+        push eax
+        mov cx, 8
+cpt1:
+        push cx
+        call divrun
+        pop cx
+        loop cpt1
+        .byte 0x0F, 0x31
+        pop ecx
+        sub eax, ecx
+        push eax
+        call tstop
+        sti
+        mov ecx, eax
+        pop eax
+        or ecx, ecx
+        jz cpend
+        imul ecx, ecx, 10000          ; MHz * 10 = cycles * 119318 / (ticks * 10000)
+        mov ebx, 119318
+        mul ebx
+        cmp edx, ecx
+        jae cpend
+        div ecx
+        jmp cpshow
 cpend:
         call nl
         cmp byte ptr [{class}], 3
@@ -1343,7 +1395,7 @@ pd2:
         popad
         ret
 =====DATA
-S_TITLE str "BOARDRPT 1.2 - 386/486 board report (read-only)\r\n\r\n"
+S_TITLE str "BOARDRPT 1.3 - 386/486 board report (read-only)\r\n\r\n"
 S_NOTE str "Note:        "
 S_BDATE str "BIOS date:   "
 S_BID str "BIOS ID:     "
@@ -1354,6 +1406,7 @@ K_MR str "MR BIOS"
 K_VER str "Ver: "
 S_CPU str "CPU:         "
 S_CLASS str "86 class"
+S_NEWER str " or newer"
 S_CYRIX str ", Cyrix type"
 S_VEND str ", "
 S_SIG str " "
@@ -1419,6 +1472,9 @@ dclean zero 4
 ddirty zero 4
 dhit zero 4
 sig zero 4
+feat zero 4
+fam db 0
+idok db 0
 vend zero 13
 row zero 16
 bufseg zero 4

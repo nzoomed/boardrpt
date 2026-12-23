@@ -4,7 +4,7 @@ A small DOS program that writes a text report about a 386 or 486 motherboard: CP
 
 The aim is to collect reports from many early boards, to learn which chipset registers control memory and cache timing. Many BIOSes never offer the fastest timing a board can handle.
 
-**Status: new.** Version 1.2 has been run on one real PC, an ASUS ISA-386U3 with an AMD 386DX-40, but not on a real 486 yet. Version 1.1 has also run on several 486 class systems. It was written with Claude, an AI assistant.
+**Status: new.** Version 1.3 has only been tested in a simulator so far. Version 1.2 has been run on an ASUS ISA-386U3 with an AMD 386DX-40 and, for fun, on a modern PC. Version 1.1 has also run on several 486 class systems. It was written with Claude, an AI assistant.
 
 ## Running it
 1. Download `BOARDRPT.COM` and copy it to a DOS floppy that is not write-protected.
@@ -41,7 +41,7 @@ The BIOS itself and the CMOS contents are not included.
 - Some chipsets use other ports or need unlocking, so the register list may be empty or incomplete.
 - `NO DIFFERENCE` in the cache check means no working dirty bit, or a write-through cache. The test cannot tell which.
 - `CANNOT TELL` means the cache is off, missing, or too large for the test.
-- The clock is an estimate. It is left out for Cyrix-type CPUs and for anything newer than a 486.
+- The clock is an estimate. On a Pentium or later it comes from the CPU's own cycle counter. It is left out for Cyrix-type CPUs and for newer CPUs without that counter.
 - Blocks over 512 KB use extended memory. With HIMEM loaded, the program borrows up to 4 MB and gives it back. Without HIMEM, it uses memory the BIOS reports as free and switches the A20 line on through the keyboard controller, then off again. It stops at 512 KB if it finds an old VDISK-type RAM disk.
 - In the block table, the last part of a large block can still be in the cache when it is written, so the write figure falls towards the real memory speed as the block grows.
 - Compare speeds with other BOARDRPT reports, not with Speedsys or other tools.
@@ -63,6 +63,11 @@ The faster timing is not offered by this board's BIOS. It was set with a separat
 Reports from other boards are listed in [`reports/README.md`](reports/README.md).
 
 ## Changes
+**1.3**
+- Pentium type CPUs, such as the Pentium OverDrive, are no longer called "486 class". They show "586 class", and anything later "686 class or newer".
+- These CPUs now get a clock figure too.
+- Nothing else changed: the speed tests are the same as in 1.2, so reports can be compared directly.
+
 **1.2**
 - Block sizes up to 4096 KB, and caches up to 2 MB can be judged (was 512 KB and 256 KB).
 - **Write and copy past the cache are fixed.** In 1.0 and 1.1, part of those tests could still hit the cache on chipsets that do not load a line on a write miss, so the figures could read too high. Do not compare them with 1.2. Read figures and the write-back check are not affected.
@@ -79,9 +84,9 @@ Needs Python 3 and the Keystone assembler:
     pip install keystone-engine
     python build.py
 
-SHA-256 of `BOARDRPT.COM` 1.2:
+SHA-256 of `BOARDRPT.COM` 1.3:
 
-    43937c7d4e89a0359d04b1c1460bdb89087809c580789ba8a4b0946e1721fb7a
+    7d8416ea0388083210552bb0d69c9252488d43a5c5d4a1dfbabff2fe166e9e31
 
 ## Credits
 The cache write-back check was inspired by the "Always Dirty" cache thread on VOGONS: https://www.vogons.org/viewtopic.php?t=96424
