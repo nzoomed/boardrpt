@@ -4,7 +4,7 @@ A small DOS program that writes a text report about a 386 or 486 motherboard: CP
 
 The aim is to collect reports from many early boards, to learn which chipset registers control memory and cache timing. Many BIOSes never offer the fastest timing a board can handle.
 
-**Status: new.** Version 1.3 has only been tested in a simulator so far. Version 1.2 has been run on an ASUS ISA-386U3 with an AMD 386DX-40 and, for fun, on a modern PC. Version 1.1 has also run on several 486 class systems. It was written with Claude, an AI assistant.
+**Status: new.** Version 1.4 has been run on an ASUS ISA-386U3 with an AMD 386DX-40, without HIMEM. Version 1.2 has also been run on that board and, for fun, on a modern PC. Version 1.1 has also run on several 486 class systems. It was written with Claude, an AI assistant.
 
 ## Running it
 1. Download `BOARDRPT.COM` and copy it to a DOS floppy that is not write-protected.
@@ -63,6 +63,9 @@ The faster timing is not offered by this board's BIOS. It was set with a separat
 Reports from other boards are listed in [`reports/README.md`](reports/README.md).
 
 ## Changes
+**1.4**
+- Without HIMEM, some BIOSes made the program think there was no extended memory, so blocks over 512 KB were left out. Fixed. Reports that do include those blocks are not affected.
+
 **1.3**
 - Pentium type CPUs, such as the Pentium OverDrive, are no longer called "486 class". They show "586 class", and anything later "686 class or newer".
 - These CPUs now get a clock figure too.
@@ -84,9 +87,9 @@ Needs Python 3 and the Keystone assembler:
     pip install keystone-engine
     python build.py
 
-SHA-256 of `BOARDRPT.COM` 1.3:
+SHA-256 of `BOARDRPT.COM` 1.4:
 
-    7d8416ea0388083210552bb0d69c9252488d43a5c5d4a1dfbabff2fe166e9e31
+    58e2d14cf457c7d1c5a2bf8f6222bd21e33ee69e4d117dc61567b5d54a070aa8
 
 ## Credits
 The cache write-back check was inspired by the "Always Dirty" cache thread on VOGONS: https://www.vogons.org/viewtopic.php?t=96424

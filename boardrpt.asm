@@ -890,7 +890,9 @@ xopen:
 xoret:
         ret
 xobios:
+; some BIOSes leave carry as the caller had it, so clear it first
         mov ah, 0x88
+        clc
         int 0x15
         jc xoret
         cmp ax, 64
@@ -1395,7 +1397,7 @@ pd2:
         popad
         ret
 =====DATA
-S_TITLE str "BOARDRPT 1.3 - 386/486 board report (read-only)\r\n\r\n"
+S_TITLE str "BOARDRPT 1.4 - 386/486 board report (read-only)\r\n\r\n"
 S_NOTE str "Note:        "
 S_BDATE str "BIOS date:   "
 S_BID str "BIOS ID:     "
