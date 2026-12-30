@@ -1145,6 +1145,7 @@ regs:
         mov dx, 0x23
         mov si, {S_R23}
         call regset
+        call pci
         mov byte ptr [{quiet}], 0
         ret
 ; DX = data port, SI = heading. 256 registers; rows that read all 00 or all FF are only counted
@@ -1200,6 +1201,7 @@ rspr:
 rsnx:
         or bl, bl
         jnz rsrow
+left:
         mov si, {S_LEFT}
         call puts
         movzx eax, byte ptr [{n00}]
@@ -1210,6 +1212,182 @@ rsnx:
         call putdec
         mov si, {S_LEFTF}
         jmp puts
+
+; ---------------------------------------------------------------- PCI: read only, through the PCI BIOS (INT 1Ah)
+; every device on bus 0 gets one line; bridges, old devices without a class and extra functions get all 256 registers
+pci:
+        cmp byte ptr [{class}], 3
+        jbe pcix
+        pushad
+        mov ax, 0xB101
+        xor edx, edx
+        xor edi, edi
+        clc
+        int 0x1A
+        cld
+        jc pcino
+        or ah, ah
+        jnz pcino
+        cmp edx, 0x20494350
+        jne pcino
+        mov byte ptr [{pciok}], 1
+pcino:
+        popad
+        cmp byte ptr [{pciok}], 0
+        je pcix
+        mov si, {S_PCI}
+        call puts
+        mov word ptr [{pdev}], 0
+pcidev:
+        xor di, di
+        call pcird
+        jc pcinx
+        cmp cx, 0xFFFF
+        je pcinx
+        or cx, cx
+        jz pcinx
+; all 256 registers into the buffer
+        xor di, di
+pciall:
+        call pcird
+        jnc pcist
+        mov ecx, 0xFFFFFFFF
+pcist:
+        mov dword ptr [di+{pbuf}], ecx
+        add di, 4
+        cmp di, 256
+        jb pciall
+        mov si, {S_PDEV}
+        call puts
+        mov al, byte ptr [{pdev}]
+        shr al, 3
+        call puthex8
+        mov al, 0x2E
+        call putc
+        mov al, byte ptr [{pdev}]
+        and al, 7
+        call hexd
+        mov si, {S_PID}
+        call puts
+        mov ax, word ptr [{pbuf}]
+        call puthex16
+        mov al, 0x3A
+        call putc
+        mov ax, word ptr [{pbuf}+2]
+        call puthex16
+        mov si, {S_PCLASS}
+        call puts
+        mov al, byte ptr [{pbuf}+11]
+        call puthex8
+        mov ax, word ptr [{pbuf}+9]
+        call puthex16
+        mov si, {S_PREV}
+        call puts
+        mov al, byte ptr [{pbuf}+8]
+        call puthex8
+        call nl
+        test byte ptr [{pdev}], 7
+        jnz pcidmp
+        mov al, byte ptr [{pbuf}+11]
+        cmp al, 6
+        je pcidmp
+        or al, al
+        jnz pcinx
+pcidmp:
+        call pcirows
+pcinx:
+; functions 1-7 only when function 0 says there are more
+        mov al, byte ptr [{pdev}]
+        test al, 7
+        jnz pcimf
+        mov byte ptr [{pmulti}], 0
+        mov di, 12
+        call pcird
+        jc pcimf
+        cmp ecx, 0xFFFFFFFF
+        je pcimf
+        shr ecx, 16
+        and cl, 0x80
+        mov byte ptr [{pmulti}], cl
+pcimf:
+        mov al, byte ptr [{pdev}]
+        cmp byte ptr [{pmulti}], 0
+        jne pciinc
+        or al, 7
+pciinc:
+        inc al
+        mov byte ptr [{pdev}], al
+        jnz pcidev
+pcix:
+        ret
+; ECX = dword at register DI of device pdev on bus 0. CF = 1 when refused. Keeps the rest
+pcird:
+        pushad
+        mov ax, 0xB10A
+        xor bx, bx
+        mov bl, byte ptr [{pdev}]
+        movzx edi, di
+        xor ecx, ecx
+        clc
+        int 0x1A
+        cld
+        jc pcirx
+        cmp ah, 1
+        cmc
+        mov dword ptr [{pval}], ecx
+pcirx:
+        popad
+        mov ecx, dword ptr [{pval}]
+        ret
+pcirows:
+        mov word ptr [{n00}], 0
+        xor bx, bx
+prrow:
+        lea di, [bx+{pbuf}]
+        mov cx, 16
+        mov ah, 0xFF
+        mov dl, 0
+prchk:
+        mov al, byte ptr [di]
+        and ah, al
+        or dl, al
+        inc di
+        loop prchk
+        cmp ah, 0xFF
+        jne prn0
+        inc byte ptr [{nFF}]
+        jmp prnx
+prn0:
+        or dl, dl
+        jnz prprt
+        inc byte ptr [{n00}]
+        jmp prnx
+prprt:
+        mov al, bl
+        call puthex8
+        mov al, 0x3A
+        call putc
+        lea di, [bx+{pbuf}]
+        mov cx, 16
+prpr:
+        mov al, 0x20
+        call putc
+        mov al, byte ptr [di]
+        call puthex8
+        inc di
+        loop prpr
+        call nl
+prnx:
+        add bx, 16
+        cmp bx, 256
+        jb prrow
+        jmp left
+puthex16:
+        push ax
+        mov al, ah
+        call puthex8
+        pop ax
+        jmp puthex8
 
 ; ---------------------------------------------------------------- save. Never replaces a file
 save:
@@ -1397,7 +1575,7 @@ pd2:
         popad
         ret
 =====DATA
-S_TITLE str "BOARDRPT 1.4 - 386/486 board report (read-only)\r\n\r\n"
+S_TITLE str "BOARDRPT 1.5 - 386/486 board report (read-only)\r\n\r\n"
 S_NOTE str "Note:        "
 S_BDATE str "BIOS date:   "
 S_BID str "BIOS ID:     "
@@ -1445,6 +1623,11 @@ S_OKNL str "Y\r\n"
 S_NOREG str "\r\nChipset registers: skipped\r\n"
 S_R24 str "\r\nRegisters, index port 22h, data port 24h\r\n"
 S_R23 str "\r\nRegisters, index port 22h, data port 23h\r\n"
+S_PCI str "\r\nPCI devices on bus 0, read through the PCI BIOS\r\n"
+S_PDEV str "Device "
+S_PID str "  ID "
+S_PCLASS str "  class "
+S_PREV str "  rev "
 S_LEFT str "Rows left out: "
 S_LEFT0 str " all 00, "
 S_LEFTF str " all FF\r\n"
@@ -1493,6 +1676,11 @@ a20our db 0
 fpin db 0
 n00 db 0
 nFF db 0
+pciok db 0
+pdev dw 0
+pmulti db 0
+pval zero 4
+pbuf zero 256
 gdtr dw 23
 gdtb zero 4
 gdt db 0,0,0,0,0,0,0,0,0xFF,0xFF,0,0,0,0x92,0xCF,0,0xFF,0xFF,0,0,0,0x92,0,0

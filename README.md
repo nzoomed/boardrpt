@@ -4,7 +4,7 @@ A small DOS program that writes a text report about a 386 or 486 motherboard: CP
 
 The aim is to collect reports from many early boards, to learn which chipset registers control memory and cache timing. Many BIOSes never offer the fastest timing a board can handle.
 
-**Status: new.** Version 1.4 has been run on an ASUS ISA-386U3 with an AMD 386DX-40, without HIMEM. Version 1.2 has also been run on that board and, for fun, on a modern PC. Version 1.1 has also run on several 486 class systems. It was written with Claude, an AI assistant.
+**Status: new.** Version 1.5 has only been tested in a simulator so far. Version 1.4 has been run on an ASUS ISA-386U3 with an AMD 386DX-40, without HIMEM. Version 1.2 has also been run on that board and, for fun, on a modern PC. Version 1.1 has also run on several 486 class systems. It was written with Claude, an AI assistant.
 
 ## Running it
 1. Download `BOARDRPT.COM` and copy it to a DOS floppy that is not write-protected.
@@ -33,6 +33,7 @@ Paste the text of the report, and add what software cannot see:
 | Memory past the cache | Main memory read, write and copy speed |
 | Cache write-back check | Whether unchanged cache lines are written back to memory, which slows down reads |
 | Registers | Raw values read through ports 22h/24h and 22h/23h, only if you press Y |
+| PCI devices | On PCI boards only, and only if you press Y: each device on the main bus, with the chipset's registers |
 
 The BIOS itself and the CMOS contents are not included.
 
@@ -63,6 +64,10 @@ The faster timing is not offered by this board's BIOS. It was set with a separat
 Reports from other boards are listed in [`reports/README.md`](reports/README.md).
 
 ## Changes
+**1.5**
+- PCI boards: also lists the PCI devices on the main bus and the chipset's PCI registers, read through the PCI BIOS. Many PCI chipsets keep their settings there, so earlier reports from PCI boards do not show them.
+- Nothing changes on boards without PCI, and the speed tests are the same as in 1.4.
+
 **1.4**
 - Without HIMEM, some BIOSes made the program think there was no extended memory, so blocks over 512 KB were left out. Fixed. Reports that do include those blocks are not affected.
 
@@ -87,9 +92,9 @@ Needs Python 3 and the Keystone assembler:
     pip install keystone-engine
     python build.py
 
-SHA-256 of `BOARDRPT.COM` 1.4:
+SHA-256 of `BOARDRPT.COM` 1.5:
 
-    58e2d14cf457c7d1c5a2bf8f6222bd21e33ee69e4d117dc61567b5d54a070aa8
+    522e6c300ba78e47de23208437f92b1737d407c1e13b092aa24a6a118a3cee00
 
 ## Credits
 The cache write-back check was inspired by the "Always Dirty" cache thread on VOGONS: https://www.vogons.org/viewtopic.php?t=96424
