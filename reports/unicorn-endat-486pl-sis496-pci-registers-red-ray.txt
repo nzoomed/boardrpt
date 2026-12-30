@@ -1,0 +1,17 @@
+SiS 85C496/497 PCI registers - Unicorn ENDAT-486PL, Intel DX4-120, 128 KB L2, 128 MB EDO
+
+This is not a BOARDRPT report. The values were read by red-ray with their own program SIV
+(SIV32X V5.90 Beta-02) and are published with their permission. Only the layout was changed,
+from 32-bit values to bytes. Read under Windows, so status and power management values may
+differ from what DOS shows.
+
+Device ID 1039:0496  class 060000  rev 02
+00: 39 10 96 04 07 00 80 A2 02 00 00 06 00 00 00 00
+40: 05 41 41 0A C1 0B 00 06 40 40 80 80 80 80 80 80
+50: 00 00 00 00 00 00 30 7A 01 0D 92 00 00 00 00 00
+60: E5 E3 EE EE 00 00 05 00 00 00 00 00 00 00 00 00
+80: 00 04 75 32 00 00 00 00 00 FE 30 52 00 91 94 94
+90: 00 00 B9 00 00 00 00 C0 F8 FE 00 00 00 00 00 00
+C0: 00 00 00 00 00 00 02 00 00 00 05 00 00 00 00 00
+D0: 30 01 00 00 08 00 00 00 00 00 00 00 00 00 00 00
+All other rows are 00.

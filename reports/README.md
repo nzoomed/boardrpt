@@ -22,3 +22,4 @@ They were retyped from the post; the values are unchanged.
 Notes: CAS wait 0 gives +19% reads and +14% copies past the cache on the SiS board. The block table shows the DX4's 16 KB L1 (~95 MB/s) and the 64 KB L2 (~39 MB/s).
 PiotrUU's two reports were attached to the same thread and marked public domain. Their text was copied from the attachments.
 red-ray's report is from the same thread.
+red-ray also read this board's PCI chipset registers with their own program SIV: unicorn-endat-486pl-sis496-pci-registers-red-ray.txt, published with their permission. They show the L2 cache set to write-through, which explains "no difference" in the dirty bit column.
