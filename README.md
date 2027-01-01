@@ -4,7 +4,7 @@ A small DOS program that writes a text report about a 386 or 486 motherboard: CP
 
 The aim is to collect reports from many early boards, to learn which chipset registers control memory and cache timing. Many BIOSes never offer the fastest timing a board can handle.
 
-**Status: new.** Version 1.5 has only been tested in a simulator so far. Version 1.4 has been run on an ASUS ISA-386U3 with an AMD 386DX-40, without HIMEM. Version 1.2 has also been run on that board and, for fun, on a modern PC. Version 1.1 has also run on several 486 class systems. It was written with Claude, an AI assistant.
+**Status: new.** Version 1.6 has only been tested in a simulator so far; it differs from 1.5 only in where the text is printed. Version 1.5 has been run on a Unicorn ENDAT-486PL, a PCI board with the SiS 496 chipset. Version 1.4 has been run on an ASUS ISA-386U3 with an AMD 386DX-40, without HIMEM. Version 1.2 has also been run on that board and, for fun, on a modern PC. Version 1.1 has also run on several 486 class systems. It was written with Claude, an AI assistant.
 
 ## Running it
 1. Download `BOARDRPT.COM` and copy it to a DOS floppy that is not write-protected.
@@ -64,6 +64,10 @@ The faster timing is not offered by this board's BIOS. It was set with a separat
 Reports from other boards are listed in [`reports/README.md`](reports/README.md).
 
 ## Changes
+**1.6**
+- `BOARDRPT | MORE` and `BOARDRPT > FILE` now work. The questions still appear on the screen, and the report follows once the tests are done. `BOARDn.TXT` is saved as before. Reported by red-ray.
+- The tests are the same as in 1.5.
+
 **1.5**
 - PCI boards: also lists the PCI devices on the main bus and the chipset's PCI registers, read through the PCI BIOS. Many PCI chipsets keep their settings there, so earlier reports from PCI boards do not show them.
 - Nothing changes on boards without PCI, and the speed tests are the same as in 1.4.
@@ -92,9 +96,9 @@ Needs Python 3 and the Keystone assembler:
     pip install keystone-engine
     python build.py
 
-SHA-256 of `BOARDRPT.COM` 1.5:
+SHA-256 of `BOARDRPT.COM` 1.6:
 
-    522e6c300ba78e47de23208437f92b1737d407c1e13b092aa24a6a118a3cee00
+    6ad8b0449d80b4f97ae76e156421bbb6478ad9a9d28ecb490fab0eea61f603fe
 
 ## Credits
 The cache write-back check was inspired by the "Always Dirty" cache thread on VOGONS: https://www.vogons.org/viewtopic.php?t=96424

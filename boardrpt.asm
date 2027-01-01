@@ -49,6 +49,17 @@
         mov word ptr [{nchunk}], bx
         cmp bx, 25
         jb nomem
+; output sent to a file or to MORE? Then the report goes there at the end, and only questions go to the screen
+        mov ax, 0x4400
+        mov bx, 1
+        int 0x21
+        jc toscr
+        and dl, 0x82
+        cmp dl, 0x82
+        je toscr
+        mov byte ptr [{redir}], 1
+        mov byte ptr [{quiet}], 1
+toscr:
         mov si, {S_TITLE}
         call puts
         call note
@@ -64,6 +75,11 @@
         call xclose
         call regs
         call save
+        cmp byte ptr [{redir}], 0
+        je done
+        mov bx, 1
+        call wrrpt
+done:
         mov ax, 0x4C00
         int 0x21
 no386:
@@ -1146,7 +1162,8 @@ regs:
         mov si, {S_R23}
         call regset
         call pci
-        mov byte ptr [{quiet}], 0
+        mov al, byte ptr [{redir}]
+        mov byte ptr [{quiet}], al
         ret
 ; DX = data port, SI = heading. 256 registers; rows that read all 00 or all FF are only counted
 regset:
@@ -1409,13 +1426,7 @@ svtry:
         jmp scronly
 svopen:
         mov bx, ax
-        mov dx, 0x4000
-        mov cx, word ptr [{rptr}]
-        sub cx, dx
-        push cx
-        mov ah, 0x40
-        int 0x21
-        pop cx
+        call wrrpt
         pushf
         push ax
         mov ah, 0x3E
@@ -1434,6 +1445,14 @@ svopen:
 svbad:
         mov si, {S_SVBAD}
         jmp scronly
+; write the report to file handle BX. Returns AX = bytes written, CX = bytes wanted, carry = error
+wrrpt:
+        mov dx, 0x4000
+        mov cx, word ptr [{rptr}]
+        sub cx, dx
+        mov ah, 0x40
+        int 0x21
+        ret
 
 ; ---------------------------------------------------------------- timer: PIT channel 2, mode 0
 tstart:
@@ -1478,7 +1497,10 @@ tsok:
 ; ---------------------------------------------------------------- output: report buffer and screen
 scronly:
         push word ptr [{rptr}]
+        push word ptr [{quiet}]
+        mov byte ptr [{quiet}], 0
         call puts
+        pop word ptr [{quiet}]
         pop word ptr [{rptr}]
         ret
 nl:
@@ -1575,7 +1597,7 @@ pd2:
         popad
         ret
 =====DATA
-S_TITLE str "BOARDRPT 1.5 - 386/486 board report (read-only)\r\n\r\n"
+S_TITLE str "BOARDRPT 1.6 - 386/486 board report (read-only)\r\n\r\n"
 S_NOTE str "Note:        "
 S_BDATE str "BIOS date:   "
 S_BID str "BIOS ID:     "
@@ -1652,6 +1674,7 @@ class db 0
 cyrix db 0
 slow db 0
 quiet db 0
+redir db 0
 sum zero 4
 dclean zero 4
 ddirty zero 4
